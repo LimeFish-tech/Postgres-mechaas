@@ -1,1 +1,43 @@
+#create_files
+touch /etc/pg_stat_snapshot.conf
+sudo chown root:root /etc/pg_stat_snapshot.conf
+sudo chmod 644 /etc/pg_stat_snapshot.conf
 
+#create systemd file
+touch /etc/systemd/system/pg-stat-snapshot.service
+
+cat << EOF > /etc/systemd/system/pg-stat-snapshot.service
+[Unit]
+Description=PostgreSQL pg_stat_activity snapshot collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=postgres
+Group=postgres
+EnvironmentFile=/etc/default/pg-stat-snapshot
+ExecStart=/usr/local/bin/snapshot_pg_stat_activity_v2.sh
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pg-stat-snapshot
+
+# Для безопасности (опционально)
+ProtectSystem=full
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# start
+sudo systemctl daemon-reload
+sudo systemctl enable --now pg-stat-snapshot.service
+
+# status
+sudo systemctl status pg-stat-snapshot.service
+
+# journalctl
+sudo journalctl -u pg-stat-snapshot.service -f
